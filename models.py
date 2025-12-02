@@ -203,6 +203,13 @@ class MultinomialNBLite:
 # ======================================
 # SVM TUNGGAL – scikit-learn
 # ======================================
+# NOTE: scikit-learn / scipy import may trigger OpenBLAS or other BLAS
+# libraries to initialize thread pools on import. On constrained hosting
+# environments that limit process/thread counts, that can cause "pthread_create"
+# failures like the OpenBLAS errors seen in logs. The application sets
+# environment variables early (in app.py) to limit the number of threads used
+# by BLAS engines (OPENBLAS_NUM_THREADS, MKL_NUM_THREADS, OMP_NUM_THREADS, ...)
+# which prevents import-time thread exhaustion.
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.svm import LinearSVC

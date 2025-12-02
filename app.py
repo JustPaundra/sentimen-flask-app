@@ -4,9 +4,25 @@ import os
 from pathlib import Path
 from flask import Flask
 
+# IMPORTANT: limit BLAS/threadpool threads before importing any heavy
+# numerical libraries (sklearn/scipy/numpy) — these start internal thread
+# pools during import which can fail on hosts with low process/thread limits
+# (see OpenBLAS errors about pthread_create / RLIMIT_NPROC).
+#
+# We set a conservative 1-thread limit for commonly used thread pools so the
+# web app will not crash during module import on constrained hosts.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_SET_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+
 from routes import register_routes, ensure_dirs
 from auth import init_auth
 from db_models import db
+
+os.environ
 
 def create_app() -> Flask:
     # METHOD: create_app — buat objek Flask, konfigurasi DB, inisialisasi extension
