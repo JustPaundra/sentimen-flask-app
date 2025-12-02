@@ -1,0 +1,25 @@
+{% extends "auth_base.html" %}
+{% block title %}Masuk{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Masuk</h4>
+<form method="post" class="vstack gap-3">
+  <div>
+    <label class="form-label">Email</label>
+    <input type="email" name="email" class="form-control" placeholder="nama@contoh.com" required>
+  </div>
+  <div>
+    <label class="form-label">Password</label>
+    <input type="password" name="password" class="form-control" required>
+  </div>
+  <div class="form-check">
+    <input class="form-check-input" type="checkbox" name="remember" id="ingat">
+    <label class="form-check-label" for="ingat">Ingat saya</label>
+  </div>
+  <button class="btn btn-primary w-100">Login</button>
+</form>
+
+<div class="text-center mt-3">
+  Belum punya akun? <a href="{{ url_for('auth.register') }}">Daftar</a>
+</div>
+{% endblock %}

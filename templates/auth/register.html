@@ -1,0 +1,25 @@
+{% extends "auth_base.html" %}
+{% block title %}Daftar{% endblock %}
+
+{% block content %}
+<h4 class="mb-3">Daftar</h4>
+<form method="post" class="vstack gap-3">
+  <div>
+    <label class="form-label">Nama</label>
+    <input type="text" name="name" class="form-control" required>
+  </div>
+  <div>
+    <label class="form-label">Email</label>
+    <input type="email" name="email" class="form-control" required>
+  </div>
+  <div>
+    <label class="form-label">Password</label>
+    <input type="password" name="password" class="form-control" required>
+  </div>
+  <button class="btn btn-success w-100">Buat Akun</button>
+</form>
+
+<div class="text-center mt-3">
+  Sudah punya akun? <a href="{{ url_for('auth.login') }}">Login</a>
+</div>
+{% endblock %}

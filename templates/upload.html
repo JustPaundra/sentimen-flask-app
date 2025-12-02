@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <h3 class="page-title">Upload Dataset (Training)</h3>
+</div>
+
+<div class="row">
+  <div class="col-12 grid-margin stretch-card">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="card-title mb-3">Upload Dataset CSV</h4>
+        <p class="text-muted mb-4">
+          Format: <code>.csv</code> dengan kolom <code>teks</code> dan <code>label</code>.
+          Sistem akan otomatis mengenali alias umum (mis. <code>full_text</code>, <code>sentimen</code>) dan menormalkan ke <code>teks</code>/<code>label</code>.
+        </p>
+
+        {% set active_ds_id = (request.args.get('ds_id')|int) or session.get('last_uploaded_ds_id') %}
+        <form method="post" enctype="multipart/form-data">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group">
+                <label class="form-label">Pilih File CSV</label>
+                <input class="form-control" type="file" name="file" accept=".csv" required>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">&nbsp;</label>
+              <button class="btn btn-primary w-100 d-block" type="submit">
+                <i class="mdi mdi-upload"></i> Upload
+              </button>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">&nbsp;</label>
+              <a
+                class="btn btn-success w-100 d-block {% if not active_ds_id %}disabled{% endif %}"
+                href="{% if active_ds_id %}{{ url_for('preprocess', ds_id=active_ds_id) }}{% else %}#{% endif %}"
+                aria-disabled="{{ not active_ds_id }}"
+              >
+                <i class="mdi mdi-arrow-right"></i> Lanjut Pre-Processing
+              </a>
+              {% if not active_ds_id %}
+                <small class="text-muted d-block mt-1">Upload dataset dulu untuk mengaktifkan.</small>
+              {% endif %}
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if preview_html %}
+<div class="row">
+  <div class="col-12 grid-margin stretch-card">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="card-title mb-3">Preview Dataset</h4>
+        <div class="table-responsive" style="max-height: 500px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 0.375rem;">
+          {{ preview_html|safe }}
+        </div>
+        <div class="text-muted small mt-2">
+          <i class="mdi mdi-information-outline"></i> Menampilkan maksimal 100 baris pertama untuk pratinjau. Scroll untuk melihat lebih banyak data.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+  <!-- jQuery + DataTables -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+  <script>
+    $(function(){
+      if ($('#previewTable').length) {
+        $('#previewTable').DataTable({
+          pageLength: 10,
+          lengthMenu: [5,10,25,50,100],
+          ordering: false
+        });
+      }
+    });
+  </script>
+{% endblock %}

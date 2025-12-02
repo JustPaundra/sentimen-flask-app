@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <h3 class="page-title">Dashboard</h3>
+</div>
+
+<!-- Kartu statistik -->
+<div class="row">
+  <div class="col-md-6 grid-margin stretch-card">
+    <div class="card stat">
+      <div class="card-body">
+        <h4 class="card-title mb-2">Total Data Training</h4>
+        <div class="stat-value text-primary">{{ state.n_train }}</div>
+        <p class="stat-title text-muted mb-0">Data yang digunakan untuk training</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 grid-margin stretch-card">
+    <div class="card stat">
+      <div class="card-body">
+        <h4 class="card-title mb-2">Total Data Testing</h4>
+        <div class="stat-value text-info">{{ state.n_test }}</div>
+        <p class="stat-title text-muted mb-0">Data yang digunakan untuk testing</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Grafik -->
+<div class="row">
+  <div class="col-md-6 grid-margin stretch-card">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="card-title mb-3">Distribusi Sentimen Data Training Per Minggu</h4>
+        <canvas id="trainChart" height="150"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Grafik SVM dan Naive Bayes -->
+<div class="row">
+  <div class="col-md-6 grid-margin stretch-card">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="card-title mb-3">Distribusi Sentimen Data Testing - SVM</h4>
+        <canvas id="testSVMChart" height="150"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 grid-margin stretch-card">
+    <div class="card">
+      <div class="card-body">
+        <h4 class="card-title mb-3">Distribusi Sentimen Data Testing - Naive Bayes</h4>
+        <canvas id="testNBChart" height="150"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Inject data sebagai JSON -->
+<script id="dashboard-data" type="application/json">
+  {{
+    {
+      'train_tot': [
+        state.train_counts.positif|default(0, true),
+        state.train_counts.negatif|default(0, true),
+        state.train_counts.netral|default(0, true)
+      ],
+      'test_svm': [
+        state.test_counts_svm.positif|default(0, true),
+        state.test_counts_svm.negatif|default(0, true),
+        state.test_counts_svm.netral|default(0, true)
+      ],
+      'test_nb': [
+        state.test_counts_nb.positif|default(0, true),
+        state.test_counts_nb.negatif|default(0, true),
+        state.test_counts_nb.netral|default(0, true)
+      ],
+      'weekly': {
+        'train': state.weekly.train|default({'weeks':[], 'positif':[], 'negatif':[], 'netral':[]}, true)
+      }
+    } | tojson
+  }}
+</script>
+
+<script>
+  const ds = JSON.parse(document.getElementById("dashboard-data").textContent);
+
+  // ====== Training: bar per-minggu (fallback ke total jika tidak ada 'weeks') ======
+  const wk = ds.weekly?.train ?? {weeks:[], positif:[], negatif:[], netral:[]};
+  const trainChartCfg = {
+    type: "bar",
+    data: {
+      labels: wk.weeks,
+      datasets: [
+        { label: "Positif", data: wk.positif },
+        { label: "Negatif", data: wk.negatif },
+        { label: "Netral",  data: wk.netral  },
+      ],
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true } } },
+  };
+  if (!wk.weeks || wk.weeks.length === 0) {
+    trainChartCfg.data = {
+      labels: ["Positif", "Negatif", "Netral"],
+      datasets: [{ label: "Label Asli (Training)", data: ds.train_tot }],
+    };
+    trainChartCfg.options.plugins = { legend: { display: false } };
+  }
+  new Chart(document.getElementById("trainChart"), trainChartCfg);
+
+  // ====== Testing SVM: doughnut ======
+  new Chart(document.getElementById("testSVMChart"), {
+    type: "doughnut",
+    data: { labels: ["Positif", "Negatif", "Netral"], datasets: [{ data: ds.test_svm }] },
+  });
+
+  // ====== Testing Naive Bayes: doughnut ======
+  new Chart(document.getElementById("testNBChart"), {
+    type: "doughnut",
+    data: { labels: ["Positif", "Negatif", "Netral"], datasets: [{ data: ds.test_nb }] },
+  });
+</script>
+{% endblock %}

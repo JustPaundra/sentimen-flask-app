@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analisis Sentimen</title>
+
+  <!-- Bootstrap via CDN (punya fallback ke lokal) -->
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+        crossorigin="anonymous"
+        id="bs-cdn">
+
+  <!-- Fallback CSS Bootstrap lokal bila CDN gagal -->
+  <script>
+    (function () {
+      var probe = document.createElement('div');
+      probe.className = 'd-none';     // kelas bootstrap
+      document.head.appendChild(probe);
+      var ok = getComputedStyle(probe).display === 'none';
+      probe.remove();
+      if (!ok) {
+        var l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = "{{ url_for('static', filename='vendor/bootstrap.min.css') }}";
+        document.head.appendChild(l);
+      }
+    })();
+  </script>
+
+  <!-- === CSS tema Dashboard === -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='Dashboard/css/vertical-layout-light/style.css') }}">
+  
+  <!-- Material Design Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.2.96/css/materialdesignicons.min.css">
+  
+  <!-- CSS aplikasi (override untuk kompatibilitas) -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+
+  <!-- Chart.js (opsional, gunakan kalau dipakai di halaman) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  
+  <!-- jQuery (diperlukan untuk template.js Dashboard) -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="container-scroller">
+    <!-- Sidebar -->
+    <nav class="sidebar sidebar-offcanvas" id="sidebar">
+      <div class="brand-wrapper">
+        <div class="brand" style="padding: 1.5rem 1.5rem; font-weight: 700; font-size: 1.1rem; color: #4B49AC;">
+          Analisis Sentimen Naive Bayes &amp; SVM
+        </div>
+      </div>
+      
+      <ul class="nav">
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('index') }}">
+            <i class="menu-icon mdi mdi-view-dashboard"></i>
+            <span class="menu-title">Dashboard</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('upload') }}">
+            <i class="menu-icon mdi mdi-upload"></i>
+            <span class="menu-title">Upload Dataset</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="{{ url_for('preprocess') }}">
+            <i class="menu-icon mdi mdi-cog"></i>
+            <span class="menu-title">Pre Processing</span>
+          </a>
+        </li>
+        
+        <!-- Grup menu Klasifikasi (NB/SVM) -->
+        <li class="nav-item">
+          <a class="nav-link" data-bs-toggle="collapse" href="#klasifikasi" aria-expanded="false" aria-controls="klasifikasi">
+            <i class="menu-icon mdi mdi-chart-line"></i>
+            <span class="menu-title">Klasifikasi</span>
+            <i class="menu-arrow mdi mdi-menu-down"></i>
+          </a>
+          <div class="collapse" id="klasifikasi">
+            <ul class="nav flex-column sub-menu">
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('train', algo='nb') }}">Naive Bayes</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('train', algo='svm') }}">SVM</a>
+              </li>
+            </ul>
+          </div>
+        </li>
+        
+        <!-- Grup menu Data (Testing NB/SVM) -->
+        <li class="nav-item">
+          <a class="nav-link" data-bs-toggle="collapse" href="#data" aria-expanded="false" aria-controls="data">
+            <i class="menu-icon mdi mdi-database"></i>
+            <span class="menu-title">Data</span>
+            <i class="menu-arrow mdi mdi-menu-down"></i>
+          </a>
+          <div class="collapse" id="data">
+            <ul class="nav flex-column sub-menu">
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('test_page', algo='nb') }}">Data Testing (NB)</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{{ url_for('test_page', algo='svm') }}">Data Testing (SVM)</a>
+              </li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+      
+      <div style="padding: 1rem 1.5rem; border-top: 1px solid rgba(0,0,0,0.1); margin-top: auto;">
+        {% if current_user.is_authenticated %}
+          <div class="mb-2" style="color: #6C7383; font-size: 0.875rem;">👋 Hai, <strong>{{ current_user.name }}</strong></div>
+          <a class="btn btn-outline-primary btn-sm w-100" href="{{ url_for('auth.logout') }}">Logout</a>
+        {% else %}
+          <a class="btn btn-primary btn-sm w-100 mb-2" href="{{ url_for('auth.login') }}">Login</a>
+          <a class="btn btn-outline-primary btn-sm w-100" href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
+      </div>
+    </nav>
+
+    <!-- Konten -->
+    <div class="page-body-wrapper">
+      <div class="main-panel">
+        <div class="content-wrapper">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                  {{ message }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          {% block content %}{% endblock %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap Bundle via CDN (punya fallback ke lokal) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+          crossorigin="anonymous"
+          onerror="var s=document.createElement('script');s.src='{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}';document.body.appendChild(s);">
+  </script>
+
+  <!-- Dashboard Template JS (untuk sidebar dan navigasi) -->
+  <script src="{{ url_for('static', filename='Dashboard/js/template.js') }}"></script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

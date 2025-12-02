@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='preprocess.css') }}">
+<style>
+  .timer-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:8px; background:#6c757d; }
+  .timer-dot.running { background:#198754; box-shadow:0 0 0 2px rgba(25,135,84,.2); }
+
+  /* layout action bar */
+  .action-bar { display:flex; align-items:center; flex-wrap:wrap; gap: .75rem 1rem; }
+  .action-bar .form-check { display:flex; align-items:center; margin:0; }
+  .action-bar .form-check-input { margin-top:0; }
+  .action-bar .form-check-label { margin-left:.5rem; white-space:nowrap; }
+
+  .preview-wrap { margin-top:1rem; }
+  .preview-head { display:flex; align-items:center; gap:.75rem; margin-bottom:.5rem; }
+  .preview-table { width:100%; border-collapse: collapse; }
+  .preview-table th, .preview-table td { border:1px solid #e5e7eb; padding:.5rem .6rem; vertical-align:top; }
+  .preview-table th { background:#f8fafc; font-weight:600; }
+  .text-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size:.925rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h3 class="page-title">Pre-Processing</h3>
+</div>
+
+<div class="row">
+  <div class="col-12 grid-margin stretch-card">
+    <div class="card card-soft">
+      <div class="card-body">
+        {% if active_ds %}
+          <div class="mb-3">
+            <h6 class="mb-2">Dataset Aktif</h6>
+            <p class="text-muted mb-0">{{ active_ds.name }}</p>
+          </div>
+
+          <div class="d-flex align-items-center flex-wrap mb-4" style="gap: 1.5rem;">
+            <button id="btnProses" class="btn btn-success" onclick="runPreprocess()">
+              <i class="mdi mdi-play"></i> Proses Data
+            </button>
+
+                    <div class="form-check form-switch d-flex align-items-center gap-2"
+            style="margin:0; padding-left:0; min-width:160px;">
+          <input class="form-check-input" type="checkbox" id="forceReprocess"
+                style="margin:0!important; flex-shrink:0;">
+          <label class="form-check-label mb-0 ps-1" for="forceReprocess"
+                style="white-space:nowrap;">Proses ulang</label>
+        </div>
+
+
+            <a id="btnDownload"
+               class="btn btn-primary {% if not cached %}disabled{% endif %}"
+               href="{% if cached %}{{ url_for('download_preprocessed', preproc_id=cached.id) }}{% else %}#{% endif %}"
+               role="button" aria-disabled="{{ not cached }}">
+              <i class="mdi mdi-download"></i> Download Hasil Pre-processing
+            </a>
+
+            <div class="ms-auto d-flex align-items-center gap-2">
+              <span id="dot" class="timer-dot" aria-hidden="true"></span>
+              <span class="text-muted" id="timer">
+                {% if cached and cached.seconds %}
+                  Selesai dalam {{ '%.2f'|format(cached.seconds) }} dtk
+                {% else %}
+                  00:00
+                {% endif %}
+              </span>
+            </div>
+          </div>
+
+          <!-- preview -->
+          <div class="preview-wrap">
+            <div class="preview-head mb-2">
+              <h6 class="mb-0">Preview Hasil (maks. 20 baris)</h6>
+              <button class="btn btn-sm btn-outline-secondary" id="btnTogglePrev">Sembunyikan/Tampilkan</button>
+            </div>
+            <div id="previewBox">
+              <div class="table-responsive" style="max-height: 400px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 0.375rem;">
+                <table class="preview-table">
+                  <thead>
+                    <tr>
+                      <th style="width:50%; background-color: #f8f9fa; position: sticky; top: 0;">Teks Asli</th>
+                      <th style="width:50%; background-color: #f8f9fa; position: sticky; top: 0;">Teks Bersih</th>
+                    </tr>
+                  </thead>
+                  <tbody id="previewBody">
+                    {% if cached and cached.sample_rows %}
+                      {% for r in cached.sample_rows %}
+                        <tr>
+                          <td class="text-mono" style="padding: 0.75rem; border-right: 1px solid #e9ecef;">{{ r.teks }}</td>
+                          <td class="text-mono" style="padding: 0.75rem;">{{ r.clean }}</td>
+                        </tr>
+                      {% endfor %}
+                    {% else %}
+                      <tr>
+                        <td colspan="2" class="text-muted small text-center" style="padding: 1.5rem;">
+                          Belum ada hasil untuk ditampilkan.
+                        </td>
+                      </tr>
+                    {% endif %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="ctx" data-ds-id="{{ active_ds.id }}"></div>
+
+        {% else %}
+          <div class="alert alert-info mb-0">
+            <i class="mdi mdi-information-outline"></i> Belum ada dataset aktif. Silakan unggah terlebih dahulu di
+            <a href="{{ url_for('upload') }}" class="alert-link">Upload Dataset</a>.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function fmt(seconds) {
+    const s = Math.floor(seconds % 60).toString().padStart(2,'0');
+    const m = Math.floor((seconds/60) % 60).toString().padStart(2,'0');
+    const h = Math.floor(seconds/3600).toString().padStart(2,'0');
+    return (h !== '00' ? h + ':' : '') + m + ':' + s;
+  }
+
+  function setBusy(isBusy) {
+    const btn  = document.getElementById('btnProses');
+    const dot  = document.getElementById('dot');
+    btn.disabled = isBusy;
+    btn.textContent = isBusy ? 'Memproses…' : 'Proses Data';
+    dot.classList.toggle('running', isBusy);
+  }
+
+  function renderPreview(rows) {
+    const tb = document.getElementById('previewBody');
+    if (!tb) return;
+    tb.innerHTML = '';
+    if (!rows || rows.length === 0) {
+      tb.innerHTML = '<tr><td colspan="2" class="text-muted small">Belum ada hasil untuk ditampilkan.</td></tr>';
+      return;
+    }
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+
+      const tdOri = document.createElement('td');
+      tdOri.className = 'text-mono';
+      tdOri.textContent = r.teks ?? '';
+      tr.appendChild(tdOri);
+
+      const tdClean = document.createElement('td');
+      tdClean.className = 'text-mono';
+      tdClean.textContent = r.clean ?? '';
+      tr.appendChild(tdClean);
+
+      tb.appendChild(tr);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const toggle = document.getElementById('forceReprocess');
+    const btn    = document.getElementById('btnProses');
+    const timer  = document.getElementById('timer');
+    const dl     = document.getElementById('btnDownload');
+    const btnTogglePrev = document.getElementById('btnTogglePrev');
+    const previewBox = document.getElementById('previewBox');
+
+    if (toggle) {
+      toggle.addEventListener('change', () => {
+        btn.disabled = false;
+        btn.textContent = 'Proses Data';
+        timer.textContent = '00:00';
+        if (toggle.checked && dl) {
+          dl.classList.add('disabled');
+          dl.setAttribute('aria-disabled','true');
+          dl.href = '#';
+        }
+      });
+    }
+
+    if (btnTogglePrev && previewBox) {
+      btnTogglePrev.addEventListener('click', () => {
+        previewBox.style.display = (previewBox.style.display === 'none') ? '' : 'none';
+      });
+    }
+  });
+
+  async function runPreprocess() {
+    const btn   = document.getElementById('btnProses');
+    const timer = document.getElementById('timer');
+    const dl    = document.getElementById('btnDownload');
+    const ctx   = document.getElementById('ctx');
+    const dsId  = ctx ? ctx.dataset.dsId : null;
+    const force = document.getElementById('forceReprocess')?.checked ? '1' : '';
+
+    if (!dsId) {
+      alert('Dataset tidak ditemukan.');
+      return;
+    }
+
+    setBusy(true);
+    timer.textContent = '00:00';
+
+    const t0 = Date.now();
+    const tick = setInterval(() => {
+      const sec = (Date.now() - t0) / 1000;
+      timer.textContent = fmt(sec);
+    }, 250);
+
+    try {
+      const resp = await fetch("{{ url_for('preprocess') }}", {
+        method: "POST",
+        headers: {
+          "X-Requested-With": "fetch",
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: new URLSearchParams({ ds_id: dsId, force: force })
+      });
+
+      const data = await resp.json();
+      clearInterval(tick);
+      setBusy(false);
+
+      if (data.ok) {
+        const elapsed = Number(data.elapsed) || 0;
+        timer.textContent = `Selesai dalam ${elapsed.toFixed(2)} dtk`;
+
+        if (dl && data.download_url) {
+          dl.classList.remove('disabled');
+          dl.href = data.download_url;
+          dl.setAttribute('aria-disabled','false');
+        }
+
+        if (Array.isArray(data.preview)) {
+          renderPreview(data.preview);
+        }
+
+        btn.disabled = false;
+        btn.textContent = 'Proses Data';
+      } else {
+        timer.textContent = 'Gagal.';
+        alert(data.error || 'Terjadi kesalahan.');
+        btn.disabled = false;
+        btn.textContent = 'Proses Data';
+      }
+    } catch (e) {
+      clearInterval(tick);
+      setBusy(false);
+      timer.textContent = 'Gagal koneksi.';
+      btn.disabled = false;
+      btn.textContent = 'Proses Data';
+    }
+  }
+</script>
+{% endblock %}
