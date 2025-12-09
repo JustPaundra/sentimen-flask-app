@@ -1,5 +1,20 @@
 /* Base Styles (Moved from inline) */
-body { min-height:100vh; background:#f7f9fc; }
+body { 
+    min-height: 100vh; 
+    background: #f7f9fc;
+    font-family: "Nunito", sans-serif; /* Matched Dashboard font */
+}
+
+/* Theme Color Override for Auth */
+.text-primary { color: #4B49AC !important; }
+.btn-primary { 
+    background-color: #4B49AC !important; 
+    border-color: #4B49AC !important; 
+}
+.btn-primary:hover {
+    background-color: #3f3e91 !important;
+    border-color: #3f3e91 !important;
+}
 
 /* --- AUTH PAGES --- */
 .auth-wrap {
@@ -20,7 +35,7 @@ body { min-height:100vh; background:#f7f9fc; }
     font-weight:700; 
     font-size:18px; 
     letter-spacing:.2px; 
-    color:#111; 
+    color: #4B49AC; 
 }
 
 /* Tablet/Desktop adjustments for Auth */
