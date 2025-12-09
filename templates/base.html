@@ -48,6 +48,22 @@
 </head>
 <body>
   <div class="container-scroller">
+    <!-- Mobile Navbar -->
+    <!-- Mobile Navbar -->
+    <nav class="navbar-custom d-lg-none justify-content-start">
+      <div class="d-flex align-items-center w-100">
+        <button class="btn btn-link p-0 me-2 text-dark" id="sidebarToggle" type="button" style="text-decoration: none;">
+          <i class="mdi mdi-menu" style="font-size: 2rem;"></i>
+        </button>
+        <div class="fw-bold" style="font-size: 1rem; color: #4B49AC; line-height: 1.2;">
+          Analisis Sentimen Naive Bayes & SVM
+        </div>
+      </div>
+    </nav>
+
+    <!-- Overlay for mobile sidebar -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
     <!-- Sidebar -->
     <nav class="sidebar sidebar-offcanvas" id="sidebar">
       <div class="brand-wrapper">
@@ -155,7 +171,29 @@
   </script>
 
   <!-- Dashboard Template JS (untuk sidebar dan navigasi) -->
-  <script src="{{ url_for('static', filename='Dashboard/js/template.js') }}"></script>
+  <!-- <script src="{{ url_for('static', filename='Dashboard/js/template.js') }}"></script> -->
+  <!-- Kita disable template.js bawaan jika conflict, atau kita override logicnya di bawah ini -->
+
+  <script>
+    // Simple Sidebar Toggle Logic for Mobile
+    document.addEventListener('DOMContentLoaded', function() {
+      const toggleBtn = document.getElementById('sidebarToggle');
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+
+      if(toggleBtn && sidebar && overlay) {
+        toggleBtn.addEventListener('click', function() {
+          sidebar.classList.toggle('active');
+          overlay.classList.toggle('active');
+        });
+
+        overlay.addEventListener('click', function() {
+          sidebar.classList.remove('active');
+          overlay.classList.remove('active');
+        });
+      }
+    });
+  </script>
 
   {% block extra_scripts %}{% endblock %}
 </body>

@@ -1,24 +1,7 @@
 {% extends "base.html" %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='preprocess.css') }}">
-<style>
-  .timer-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:8px; background:#6c757d; }
-  .timer-dot.running { background:#198754; box-shadow:0 0 0 2px rgba(25,135,84,.2); }
-
-  /* layout action bar */
-  .action-bar { display:flex; align-items:center; flex-wrap:wrap; gap: .75rem 1rem; }
-  .action-bar .form-check { display:flex; align-items:center; margin:0; }
-  .action-bar .form-check-input { margin-top:0; }
-  .action-bar .form-check-label { margin-left:.5rem; white-space:nowrap; }
-
-  .preview-wrap { margin-top:1rem; }
-  .preview-head { display:flex; align-items:center; gap:.75rem; margin-bottom:.5rem; }
-  .preview-table { width:100%; border-collapse: collapse; }
-  .preview-table th, .preview-table td { border:1px solid #e5e7eb; padding:.5rem .6rem; vertical-align:top; }
-  .preview-table th { background:#f8fafc; font-weight:600; }
-  .text-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size:.925rem; }
-</style>
+<!-- Styles moved to style.css -->
 {% endblock %}
 
 {% block content %}
