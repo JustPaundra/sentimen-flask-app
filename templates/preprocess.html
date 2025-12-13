@@ -72,7 +72,7 @@
                       {% for r in cached.sample_rows %}
                         <tr>
                           <td class="text-mono" style="padding: 0.75rem; border-right: 1px solid #e9ecef;">{{ r.teks }}</td>
-                          <td class="text-mono" style="padding: 0.75rem;">{{ r.clean }}</td>
+                          <td class="text-mono" style="padding: 0.75rem;">{{ r.clean.replace('_', ' ') }}</td>
                         </tr>
                       {% endfor %}
                     {% else %}
@@ -137,7 +137,8 @@
 
       const tdClean = document.createElement('td');
       tdClean.className = 'text-mono';
-      tdClean.textContent = r.clean ?? '';
+      // Replace underscores with spaces for display
+      tdClean.textContent = (r.clean ?? '').replace(/_/g, ' ');
       tr.appendChild(tdClean);
 
       tb.appendChild(tr);
