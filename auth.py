@@ -53,7 +53,7 @@ def register():
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
-        password2 = request.form.get("password2", "")  # boleh kosong jika form-mu tidak pakai konfirmasi
+        password2 = request.form.get("password2", "")  
 
         if not name or not email or not password:
             flash("Nama, email, dan password wajib diisi.", "danger")

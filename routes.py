@@ -980,7 +980,10 @@ def register_routes(app):
                 flash(f"Catat riwayat testing gagal: {e}", "warning")
 
             flash("Testing selesai. Anda dapat mengunduh hasil prediksi.", "success")
-            preview_html = df.head(15).to_html(
+            df_preview = df.head(15).copy()
+            if 'teks' in df_preview.columns:
+                df_preview['teks'] = df_preview['teks'].str.replace('_', ' ', regex=False)
+            preview_html = df_preview.to_html(
                 classes="table table-striped table-hover table-bordered",
                 table_id="previewTable",
                 index=False,
