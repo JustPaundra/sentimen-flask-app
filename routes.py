@@ -268,6 +268,123 @@ def _get_active_ds_id() -> Optional[int]:
         session.modified = True
     return ds_id
 
+# ========== SESSION STATE MANAGEMENT ==========
+
+def save_upload_state(ds_id: int, ds_name: str, n_rows: int, n_cols: int, preview_data: list):
+    """Simpan state upload dataset ke session"""
+    session["upload_state"] = {
+        "ds_id": ds_id,
+        "ds_name": ds_name,
+        "n_rows": n_rows,
+        "n_cols": n_cols,
+        "preview_data": preview_data[:10],  # simpan max 10 rows
+        "timestamp": datetime.now().isoformat()
+    }
+    session.modified = True
+
+def get_upload_state() -> Optional[dict]:
+    """Ambil state upload dataset dari session"""
+    return session.get("upload_state")
+
+def save_preprocess_state(preproc_id: int, preview_rows: list, elapsed: float, n_rows: int):
+    """Simpan state preprocessing ke session"""
+    session["preprocess_state"] = {
+        "preproc_id": preproc_id,
+        "preview_rows": preview_rows[:20],  # simpan max 20 rows
+        "elapsed": elapsed,
+        "n_rows": n_rows,
+        "timestamp": datetime.now().isoformat()
+    }
+    session.modified = True
+
+def get_preprocess_state() -> Optional[dict]:
+    """Ambil state preprocessing dari session"""
+    return session.get("preprocess_state")
+
+def save_train_state(algo: str, metrics: dict, conf_rows: list, rows_preview: list):
+    """Simpan state training ke session"""
+    session_key = f"train_state_{algo}"
+    session[session_key] = {
+        "algo": algo,
+        "metrics": metrics,
+        "conf_rows": conf_rows,
+        "rows_preview": rows_preview[:50],  # simpan max 50 rows
+        "timestamp": datetime.now().isoformat()
+    }
+    session.modified = True
+
+def get_train_state(algo: str) -> Optional[dict]:
+    """Ambil state training dari session untuk algoritma tertentu"""
+    return session.get(f"train_state_{algo}")
+
+def save_test_state(preview_html: str, n_rows: int, dist: dict):
+    """Simpan state testing ke session"""
+    session["test_state"] = {
+        "preview_html": preview_html,
+        "n_rows": n_rows,
+        "dist": dist,
+        "timestamp": datetime.now().isoformat()
+    }
+    session.modified = True
+
+def get_test_state() -> Optional[dict]:
+    """Ambil state testing dari session"""
+    return session.get("test_state")
+
+def clear_session_state():
+    """Hapus semua state dari session (untuk reset project)"""
+    keys_to_clear = [
+        "upload_state", "preprocess_state", "test_state",
+        "train_state_svm", "train_state_nb",
+        "last_uploaded_ds_id", "last_preproc_id", "active_ds_id", "last_algo"
+    ]
+    for key in keys_to_clear:
+        session.pop(key, None)
+    session.modified = True
+
+def check_prerequisite_dataset() -> bool:
+    """Check apakah ada dataset yang sudah di-upload"""
+    upload_state = get_upload_state()
+    if upload_state:
+        ds_id = upload_state.get("ds_id")
+        if ds_id:
+            ds = Dataset.query.get(ds_id)
+            return ds is not None and (ds.user_id == current_user.id or getattr(current_user, "role", "user") == "admin")
+    
+    # Fallback: cek dari database
+    ds = resolve_active_dataset()
+    return ds is not None
+
+def check_prerequisite_preprocess() -> bool:
+    """Check apakah preprocessing sudah dijalankan"""
+    preprocess_state = get_preprocess_state()
+    if preprocess_state:
+        return True
+    
+    # Fallback: cek dari database
+    preproc_id = session.get("last_preproc_id")
+    if preproc_id:
+        pr = PreprocessResult.query.get(preproc_id)
+        return pr is not None
+    
+    return False
+
+def check_prerequisite_models() -> tuple[bool, list]:
+    """Check apakah kedua model (SVM & NB) sudah di-train"""
+    svc_svm = _make_model_service("svm")
+    svc_nb = _make_model_service("nb")
+    
+    svm_exists = svc_svm.model_path.exists()
+    nb_exists = svc_nb.model_path.exists()
+    
+    missing = []
+    if not svm_exists:
+        missing.append("SVM")
+    if not nb_exists:
+        missing.append("Naive Bayes")
+    
+    return (svm_exists and nb_exists), missing
+
 # ---------- State untuk Dashboard ----------
 @dataclass
 class AppState:
@@ -376,6 +493,8 @@ def register_routes(app):
     @login_required
     def upload():
         preview_html = None
+        upload_state = None
+        dataset_info = None
 
         if request.method == "POST":
             f = request.files.get("file")
@@ -410,6 +529,11 @@ def register_routes(app):
                 if dup:
                     session["last_uploaded_ds_id"] = dup.id
                     session.modified = True
+                    
+                    # Save upload state to session
+                    preview_data = df.head(10).to_dict(orient="records")
+                    save_upload_state(dup.id, dup.name, len(df), len(df.columns), preview_data)
+                    
                     flash("Dataset dengan isi yang sama sudah pernah diunggah. Menggunakan dataset lama. "
                           "Klik 'Lanjut Pre-Processing' untuk memproses.", "info")
                     return redirect(url_for("upload", ds_id=dup.id))
@@ -436,6 +560,11 @@ def register_routes(app):
                 db.session.commit()
 
                 session["last_uploaded_ds_id"] = ds.id
+                
+                # Save upload state to session
+                preview_data = df.head(10).to_dict(orient="records")
+                save_upload_state(ds.id, ds.name, len(df), len(df.columns), preview_data)
+                
                 flash("Upload dataset berhasil.", "success")
                 return redirect(url_for("upload", ds_id=ds.id))
 
@@ -449,22 +578,60 @@ def register_routes(app):
                 except Exception:
                     pass
 
+        # GET request: Load state from session or database
+        upload_state = get_upload_state()
+        
         ds_id = request.args.get("ds_id", type=int)
+        if not ds_id and upload_state:
+            ds_id = upload_state.get("ds_id")
+            
         if ds_id:
             ds = Dataset.query.get(ds_id)
             if ds and (ds.user_id == current_user.id or getattr(current_user, "role", "user") == "admin"):
-                try:
-                    df = load_csv_flex(Path(ds.storage_path))
-                    df, *_ = normalize_columns(df)
-                    preview_html = html_preview(df)
-                except Exception:
-                    preview_html = None
+                # Prepare dataset info for template
+                dataset_info = {
+                    "id": ds.id,
+                    "name": ds.name,
+                    "n_rows": ds.n_rows,
+                    "created_at": ds.created_at
+                }
+                
+                # Load preview from session or database
+                if upload_state and upload_state.get("ds_id") == ds_id:
+                    preview_data = upload_state.get("preview_data", [])
+                else:
+                    # Load from database
+                    try:
+                        df = load_csv_flex(Path(ds.storage_path))
+                        df, *_ = normalize_columns(df)
+                        preview_data = df.head(10).to_dict(orient="records")
+                        # Save to session for next time
+                        save_upload_state(ds.id, ds.name, len(df), len(df.columns), preview_data)
+                    except Exception:
+                        preview_data = []
+                
+                # Generate HTML preview
+                if preview_data:
+                    import pandas as pd
+                    preview_df = pd.DataFrame(preview_data)
+                    preview_html = html_preview(preview_df)
+                
+                dataset_info["n_cols"] = len(preview_data[0].keys()) if preview_data else 0
 
-        return render_template("upload.html", preview_html=preview_html)
+        return render_template("upload.html", 
+                             preview_html=preview_html, 
+                             dataset_info=dataset_info,
+                             upload_state=upload_state)
+
 
     @app.route("/preprocess", methods=["GET", "POST"])
     @login_required
     def preprocess():
+        # Prerequisite check: Harus ada dataset yang di-upload
+        if not check_prerequisite_dataset():
+            flash("Silakan upload dataset terlebih dahulu sebelum melakukan preprocessing.", "warning")
+            return redirect(url_for("upload"))
+        
         ds_id = (
             request.args.get("ds_id", type=int)
             or request.form.get("ds_id", type=int)
@@ -486,6 +653,10 @@ def register_routes(app):
         if request.method == "GET":
             cached = None
             tmpl_ctx = {"active_ds": active_ds, "cached": None}
+            
+            # Try to load from session first
+            preprocess_state = get_preprocess_state()
+            
             if active_ds:
                 cached = (PreprocessResult.query
                         .filter_by(dataset_id=active_ds.id, pipeline_version=PIPE_VERSION)
@@ -516,6 +687,9 @@ def register_routes(app):
                     STATE.set_weekly_train(weekly_train)
                     STATE.set_monthly_train(monthly_train)
                     STATE.set_month_weeks_train(month_wk_train)
+
+                    # Save to session
+                    save_preprocess_state(cached.id, sample_rows, cached.seconds or 0.0, cached.n_rows or 0)
 
                     tmpl_ctx["cached"] = type("CachedView", (), {
                         "id": cached.id,
@@ -566,6 +740,9 @@ def register_routes(app):
             STATE.set_month_weeks_train(month_wk_train)
 
             preview_rows = _xlsx_preview(Path(cached.path_xlsx), 20)
+            
+            # Save to session
+            save_preprocess_state(cached.id, preview_rows, float(cached.seconds or 0.0), cached.n_rows or 0)
 
             return jsonify(
                 ok=True,
@@ -661,6 +838,9 @@ def register_routes(app):
 
         preview_rows = out[[c for c in ["teks", "clean"] if c in out.columns]].head(20).to_dict(orient="records")
 
+        # Save to session
+        save_preprocess_state(cached.id, preview_rows, float(elapsed), len(out))
+
         return jsonify(
             ok=True,
             from_cache=False,
@@ -710,6 +890,11 @@ def register_routes(app):
     @app.route("/train", methods=["GET", "POST"])
     @login_required
     def train():
+        # Prerequisite check: Harus ada preprocessing yang sudah dijalankan
+        if not check_prerequisite_preprocess():
+            flash("Silakan jalankan preprocessing terlebih dahulu sebelum training.", "warning")
+            return redirect(url_for("preprocess"))
+        
         ds_id = _get_active_ds_id()  # — ambil ds yang sedang dipilih
 
         path = None
@@ -748,6 +933,14 @@ def register_routes(app):
         selected_algo = _selected_algo()
         session["last_algo"] = selected_algo
         svc = _make_model_service(selected_algo)
+        
+        # Load from session if GET request
+        if request.method == "GET":
+            train_state = get_train_state(selected_algo)
+            if train_state:
+                metrics = train_state.get("metrics")
+                conf_rows = train_state.get("conf_rows")
+                rows_preview = train_state.get("rows_preview")
 
         if request.method == "POST":
             split_ratio = float(request.form.get("split_ratio", "0.8"))
@@ -800,6 +993,9 @@ def register_routes(app):
             algo_label = "SVM" if selected_algo == "svm" else "Naive Bayes"
             flash(f"Training {algo_label} selesai. Akurasi: {details.accuracy*100:.2f}%", "success")
 
+            # Save to session
+            save_train_state(selected_algo, metrics, conf_rows, rows_preview)
+            
             try:
                 tr = TrainRun(
                     user_id=getattr(current_user, "id", None),
@@ -865,6 +1061,12 @@ def register_routes(app):
             return redirect(url_for("train", algo="svm", ds_id=ds_id) if ds_id else url_for("train", algo="svm"))
 
         preview_html = None
+        
+        # Load from session if GET request
+        if request.method == "GET":
+            test_state = get_test_state()
+            if test_state:
+                preview_html = test_state.get("preview_html")
 
         if request.method == "POST":
             f = request.files.get("file")
@@ -990,6 +1192,10 @@ def register_routes(app):
                 border=0,
                 escape=False
             )
+            
+            # Save to session
+            save_test_state(preview_html, len(df), counts)
+
 
         return render_template(
             "test.html",
@@ -1007,3 +1213,11 @@ def register_routes(app):
             flash("Belum ada hasil testing untuk diunduh.", "warning")
             return redirect(url_for("test_page", ds_id=_get_active_ds_id()))
         return send_file(p, as_attachment=True)
+
+    @app.route("/reset_project")
+    @login_required
+    def reset_project():
+        """Reset semua state session untuk memulai project baru"""
+        clear_session_state()
+        flash("Project telah direset. Silakan mulai dengan upload dataset baru.", "success")
+        return redirect(url_for("upload"))

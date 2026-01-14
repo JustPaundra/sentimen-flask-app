@@ -55,13 +55,17 @@
 </div>
 
 <div class="row">
-  <!-- Kartu kanan: Hasil Klasifikasi -->
-  <div class="col-lg-6 grid-margin stretch-card">
+<div class="col-lg-6 grid-margin stretch-card">
     <div class="card">
       <div class="card-body">
         <h4 class="card-title mb-3">Hasil Klasifikasi Training</h4>
 
         {% if metrics %}
+          <div class="alert alert-info alert-dismissible fade show" role="alert">
+            <i class="mdi mdi-information-outline"></i>
+            <strong>Hasil Terakhir:</strong> Menampilkan hasil training yang sudah pernah dijalankan.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
           <div class="mb-2">
             Rasio Split: <strong>{{ metrics.split_text }}</strong> &nbsp;—&nbsp;
             Akurasi: <strong>{{ metrics.accuracy_pct }}</strong><br>

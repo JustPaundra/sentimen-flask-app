@@ -4,6 +4,7 @@
   <h3 class="page-title">Upload Dataset (Training)</h3>
 </div>
 
+<!-- Form Upload Dataset (Selalu di Atas) -->
 <div class="row">
   <div class="col-12 grid-margin stretch-card">
     <div class="card">
@@ -49,23 +50,45 @@
   </div>
 </div>
 
-{% if preview_html %}
+{% if dataset_info %}
+<!-- Info Dataset yang Sudah Di-Upload (Di Bawah) -->
 <div class="row">
   <div class="col-12 grid-margin stretch-card">
     <div class="card">
       <div class="card-body">
-        <h4 class="card-title mb-3">Preview Dataset</h4>
-        <div class="table-responsive" style="max-height: 500px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 0.375rem;">
-          {{ preview_html|safe }}
+        <h4 class="card-title mb-3">Dataset Aktif</h4>
+        
+        <div class="alert alert-success" role="alert">
+          <i class="mdi mdi-check-circle"></i> 
+          Dataset <strong>{{ dataset_info.name }}</strong> sudah di-upload.
         </div>
-        <div class="text-muted small mt-2">
-          <i class="mdi mdi-information-outline"></i> Menampilkan maksimal 100 baris pertama untuk pratinjau. Scroll untuk melihat lebih banyak data.
+
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <p><strong>Nama File:</strong> {{ dataset_info.name }}</p>
+          </div>
+          <div class="col-md-3">
+            <p><strong>Jumlah Baris:</strong> {{ dataset_info.n_rows }}</p>
+          </div>
+          <div class="col-md-3">
+            <p><strong>Jumlah Kolom:</strong> {{ dataset_info.n_cols }}</p>
+          </div>
         </div>
+
+        {% if preview_html %}
+        <div class="mt-3">
+          <h5>Preview Data (10 baris pertama)</h5>
+          <div class="table-responsive" style="max-height: 400px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 0.375rem;">
+            {{ preview_html|safe }}
+          </div>
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
 </div>
 {% endif %}
+
 {% endblock %}
 
 {% block extra_scripts %}
